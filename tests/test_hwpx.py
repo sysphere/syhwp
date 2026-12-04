@@ -82,3 +82,46 @@ def test_caption_text_does_not_leak_into_cells(tmp_path):
     table = syhwp.open(_package(tmp_path, section)).tables[0]
 
     assert "캡션" not in table.to_markdown()
+
+
+def _tc(text: str, row: int, col: int, row_span: int = 1, col_span: int = 1) -> str:
+    return (
+        "<hp:tc><hp:subList><hp:p><hp:run>"
+        f"<hp:t>{text}</hp:t></hp:run></hp:p></hp:subList>"
+        f'<hp:cellAddr colAddr="{col}" rowAddr="{row}"/>'
+        f'<hp:cellSpan colSpan="{col_span}" rowSpan="{row_span}"/></hp:tc>'
+    )
+
+
+def test_cells_keep_their_columns_under_a_vertical_merge(tmp_path):
+    """A merged cell is written once, so the row below it has fewer ``tc``s:
+    each cell's column comes from its ``cellAddr``, not its index in the row."""
+    section = (
+        f"<hs:sec {_NS}><hp:p><hp:run>"
+        '<hp:tbl rowCnt="3" colCnt="3">'
+        "<hp:tr>" + _tc("분야", 0, 0) + _tc("사업명", 0, 1) + _tc("예산", 0, 2) + "</hp:tr>"
+        "<hp:tr>" + _tc("디지털", 1, 0, row_span=2) + _tc("AI 바우처", 1, 1) + _tc("306", 1, 2) + "</hp:tr>"
+        "<hp:tr>" + _tc("클라우드 전환", 2, 1) + _tc("9", 2, 2) + "</hp:tr>"
+        "</hp:tbl></hp:run></hp:p></hs:sec>"
+    )
+    doc = syhwp.open(_package(tmp_path, section))
+    table = next(b for b in doc.blocks if isinstance(b, syhwp.Table))
+    assert table.grid() == [
+        ["분야", "사업명", "예산"],
+        ["디지털", "AI 바우처", "306"],
+        ["", "클라우드 전환", "9"],
+    ]
+    cell = next(c for c in table.cells if c.text == "디지털")
+    assert (cell.row_span, cell.col_span) == (2, 1)
+
+
+def test_cells_without_an_address_fall_back_to_their_index(tmp_path):
+    section = (
+        f"<hs:sec {_NS}><hp:p><hp:run><hp:tbl>"
+        "<hp:tr><hp:tc><hp:subList><hp:p><hp:run><hp:t>a</hp:t></hp:run></hp:p></hp:subList></hp:tc>"
+        "<hp:tc><hp:subList><hp:p><hp:run><hp:t>b</hp:t></hp:run></hp:p></hp:subList></hp:tc></hp:tr>"
+        "</hp:tbl></hp:run></hp:p></hs:sec>"
+    )
+    doc = syhwp.open(_package(tmp_path, section))
+    table = next(b for b in doc.blocks if isinstance(b, syhwp.Table))
+    assert table.grid() == [["a", "b"]]

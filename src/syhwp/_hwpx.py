@@ -72,16 +72,55 @@ def _caption_text(tbl) -> str:
     return ""
 
 
+def _int_attr(el, name: str, default: int) -> int:
+    if el is None:
+        return default
+    try:
+        return int(el.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def _cell_position(tc, row: int, col: int):
+    """``(row, col, row_span, col_span)`` of a cell.
+
+    OWPML gives every ``tc`` a ``cellAddr`` (``colAddr``, ``rowAddr``) and a
+    ``cellSpan`` (``colSpan``, ``rowSpan``). A merged cell is written once, so
+    after a vertical merge a cell's index in its ``tr`` is not its column; the
+    index is only the fallback when ``cellAddr`` is missing.
+    """
+    addr = span = None
+    for child in tc:
+        ln = _local(child.tag)
+        if ln == "cellAddr":
+            addr = child
+        elif ln == "cellSpan":
+            span = child
+    return (
+        _int_attr(addr, "rowAddr", row),
+        _int_attr(addr, "colAddr", col),
+        max(1, _int_attr(span, "rowSpan", 1)),
+        max(1, _int_attr(span, "colSpan", 1)),
+    )
+
+
 def _build_table(tbl) -> Table:
     rows = _direct(tbl, "tr")
-    n_cols = 0
     cells: List[Cell] = []
+    n_rows, n_cols = len(rows), 0
     for r, tr in enumerate(rows):
-        tcs = _direct(tr, "tc")
-        n_cols = max(n_cols, len(tcs))
-        for c, tc in enumerate(tcs):
-            cells.append(Cell(row=r, col=c, text=_cell_text(tc)))
-    return Table(n_rows=len(rows), n_cols=n_cols, cells=cells)
+        for c, tc in enumerate(_direct(tr, "tc")):
+            row, col, row_span, col_span = _cell_position(tc, r, c)
+            cells.append(
+                Cell(row=row, col=col, text=_cell_text(tc), row_span=row_span, col_span=col_span)
+            )
+            n_rows = max(n_rows, row + row_span)
+            n_cols = max(n_cols, col + col_span)
+    # The table's declared size bounds the grid, as the HWP 5.x reader's does,
+    # so a stray address cannot make it larger than the document says.
+    n_rows = min(n_rows, _int_attr(tbl, "rowCnt", n_rows)) or n_rows
+    n_cols = min(n_cols, _int_attr(tbl, "colCnt", n_cols)) or n_cols
+    return Table(n_rows=n_rows, n_cols=n_cols, cells=cells)
 
 
 def _equation_script(eq) -> str:
