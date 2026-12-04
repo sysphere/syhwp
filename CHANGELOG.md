@@ -5,6 +5,12 @@ All notable changes to syhwp are documented here. This project adheres to
 
 ## [Unreleased]
 
+- **HWPX table cells keep their columns under a merged cell.** A merged cell is
+  written once, so the row below a vertical merge has fewer `tc` elements; cells
+  were placed by their index in the row and every value after the merge moved one
+  column left. Each cell now goes to its `cellAddr` and carries its `cellSpan`,
+  as HWP 5.x cells already did.
+
 ## [0.0.8] — 2026-09-19
 
 Text that lives outside top-level paragraphs, and distribution documents.
