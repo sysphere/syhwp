@@ -41,6 +41,21 @@ def test_decode_para_text_skips_extended_control():
     assert decode_para_text(payload) == "AB"
 
 
+def test_decode_para_text_joins_surrogate_pairs():
+    # HANCOM symbol fonts map to supplementary private-use code points, which
+    # UTF-16 stores as a surrogate pair; the pair is one character.
+    payload = "A\U000F02FBB".encode("utf-16-le")
+    text = decode_para_text(payload)
+    assert text == "A\U000F02FBB"
+    text.encode("utf-8")  # must not raise
+
+
+def test_decode_para_text_replaces_unpaired_surrogates():
+    units = [ord("A"), 0xDB80, ord("B"), 0xDEFB]
+    payload = struct.pack("<%dH" % len(units), *units)
+    assert decode_para_text(payload) == "A\ufffdB\ufffd"
+
+
 def test_decode_para_text_linebreak():
     units = [ord("X"), 13, ord("Y")]  # 13 = paragraph/line break -> newline
     payload = struct.pack("<%dH" % len(units), *units)
