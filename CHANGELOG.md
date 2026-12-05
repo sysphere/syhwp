@@ -5,6 +5,13 @@ All notable changes to syhwp are documented here. This project adheres to
 
 ## [Unreleased]
 
+- **HWP 5.x text with characters outside the BMP no longer breaks output.** A
+  surrogate pair in `PARA_TEXT` was decoded as two lone surrogates, so writing
+  the text as UTF-8 raised `UnicodeEncodeError`. HANCOM's symbol fonts use such
+  characters (supplementary private-use code points like U+F02FB, drawn as
+  bullets), so a press release with a styled agenda failed to extract at all.
+  A pair now decodes to one character and an unpaired surrogate to U+FFFD.
+
 ## [0.0.8] — 2026-09-19
 
 Text that lives outside top-level paragraphs, and distribution documents.

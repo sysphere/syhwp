@@ -59,6 +59,9 @@ def decode_para_text(payload: bytes) -> str:
 
     UTF-16LE code units interleaved with control characters; control chars are
     skipped (advancing 1 or 8 units), and paragraph/line breaks become newlines.
+    A surrogate pair is one character (HANCOM's symbol fonts use supplementary
+    private-use code points such as U+F02FB); an unpaired surrogate becomes
+    U+FFFD, so the text always encodes as UTF-8.
     """
     n = len(payload) // 2
     if n == 0:
@@ -74,6 +77,12 @@ def decode_para_text(payload: bytes) -> str:
             i += 1
         elif c in _CTRL_8:
             i += 8
+        elif 0xD800 <= c <= 0xDBFF and i + 1 < n and 0xDC00 <= units[i + 1] <= 0xDFFF:
+            out.append(chr(0x10000 + ((c - 0xD800) << 10) + (units[i + 1] - 0xDC00)))
+            i += 2
+        elif 0xD800 <= c <= 0xDFFF:
+            out.append("\ufffd")
+            i += 1
         else:
             out.append(chr(c))
             i += 1
